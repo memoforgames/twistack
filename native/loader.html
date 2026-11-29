@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Twistack</title>
+<style>html,body{margin:0;height:100%;background:#12141d;}</style>
+</head>
+<body>
+<script>
+/* Twistack app start-up.
+   The game lives inside the app, so it opens without internet.
+   With internet, the newest game is downloaded in the background and used from the next launch.
+   Copies: 1) last downloaded (cache)  2) the copy built into the app (game.html). The newer one wins. */
+(function(){
+  var SITE = "__TW_SITE__";            // e.g. https://twistackgame.pages.dev/
+  var CACHE = "tw-live", KEY = "game";
+  window.__twNative = true;
+  window.__twSite = SITE;
+
+  function build(html){ var m = /twistack-v1\.(\d+)/.exec(html || ""); return m ? parseInt(m[1], 10) : -1; }
+  function good(html){ return html && html.length > 50000 && html.indexOf("twistack") !== -1 && html.indexOf("</html>") !== -1; }
+  function show(html){
+    document.open(); document.write(html); document.close();
+    try { if(window.__twSat != null) document.documentElement.style.setProperty("--tw-sat", window.__twSat + "px"); } catch(e){}
+  }
+  function readCache(){
+    try { return caches.open(CACHE).then(function(c){ return c.match(KEY); }).then(function(r){ return r ? r.text() : null; }).catch(function(){ return null; }); }
+    catch(e){ return Promise.resolve(null); }
+  }
+  function saveCache(html){
+    try { return caches.open(CACHE).then(function(c){ return c.put(KEY, new Response(html, {headers:{"content-type":"text/html; charset=utf-8"}})); }).catch(function(){}); }
+    catch(e){ return Promise.resolve(); }
+  }
+  function download(){
+    return fetch(SITE + "index.html?t=" + Date.now(), {cache:"no-store"})
+      .then(function(r){ return r.ok ? r.text() : null; })
+      .then(function(t){ return good(t) ? t : null; })
+      .catch(function(){ return null; });
+  }
+  function bundled(){
+    return fetch("game.html").then(function(r){ return r.ok ? r.text() : null; }).catch(function(){ return null; });
+  }
+
+  Promise.all([readCache(), bundled()]).then(function(res){
+    var cached = good(res[0]) ? res[0] : null, inApp = good(res[1]) ? res[1] : null;
+    var best = cached && (!inApp || build(cached) >= build(inApp)) ? cached : inApp;
+    // newest game for the next launch (does not interrupt this one)
+    download().then(function(t){ if(t && build(t) >= build(best)) saveCache(t); });
+    if(best) return show(best);
+    // nothing inside the app (should not happen): wait for the download
+    return download().then(function(t){ if(t){ saveCache(t); show(t); } });
+  });
+})();
+</script>
+</body>
+</html>

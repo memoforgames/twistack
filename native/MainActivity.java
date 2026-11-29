@@ -71,6 +71,6 @@ public class MainActivity extends BridgeActivity {
         final WebView wv = bridge.getWebView();
         final int css = Math.round(topInsetPx / getResources().getDisplayMetrics().density);
         wv.post(() -> wv.evaluateJavascript(
-            "document.documentElement.style.setProperty('--tw-sat','" + css + "px')", null));
+            "window.__twSat=" + css + ";document.documentElement.style.setProperty('--tw-sat','" + css + "px')", null));
     }
 }

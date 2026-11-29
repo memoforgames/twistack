@@ -11,14 +11,27 @@ const url = target === "production" ? "https://twistackgame.pages.dev" : "https:
 const vName = process.env.TW_VERSION_NAME || "1.0.1";
 const vCode = parseInt(process.env.TW_VERSION_CODE || "2", 10);
 
+// The game is put INSIDE the app (works offline). With internet the app downloads the newest game
+// from the site in the background and uses it from the next launch (see native/loader.html).
 fs.writeFileSync(path.join(ROOT, "capacitor.config.json"), JSON.stringify({
   appId: "com.memogames.twistack",
   appName: "Twistack",
   webDir: "www",
-  server: { url, androidScheme: "https", cleartext: false },
+  server: { androidScheme: "https" },
   android: { backgroundColor: "#12141d", adjustMarginsForEdgeToEdge: "disable" }
 }, null, 2));
 console.log("target:", target, url, "version:", vName, vCode);
+
+const www = path.join(ROOT, "www");
+fs.rmSync(www, { recursive: true, force: true }); fs.mkdirSync(www, { recursive: true });
+const site = url + "/";
+fs.writeFileSync(path.join(www, "index.html"), fs.readFileSync(path.join(ROOT, "native/loader.html"), "utf8").replace("__TW_SITE__", site));
+for (const f of ["index.html:game.html", "privacy.html:privacy.html", "icon-192.png:icon-192.png", "icon-512.png:icon-512.png"]) {
+  const [from, to] = f.split(":");
+  run(`curl -fsSL --retry 3 "${site}${from}?t=${Date.now()}" -o "${path.join(www, to)}"`);
+}
+const game = fs.readFileSync(path.join(www, "game.html"), "utf8");
+must(game.length > 50000 && game.includes("twistack") && game.includes("__twNative"), "game copied into the app (" + (/twistack-v1\.\d+/.exec(game) || ["no build number"])[0] + ")");
 
 if (!fs.existsSync(A("."))) run("npx cap add android");
 run("npx cap sync android");
