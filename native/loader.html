@@ -32,11 +32,18 @@
     try { return caches.open(CACHE).then(function(c){ return c.put(KEY, new Response(html, {headers:{"content-type":"text/html; charset=utf-8"}})); }).catch(function(){}); }
     catch(e){ return Promise.resolve(); }
   }
+  // Download the newest game. The app's own (native) download first: it is not limited by the
+  // browser's cross-site rules. A normal fetch is the fallback.
   function download(){
-    return fetch(SITE + "index.html?t=" + Date.now(), {cache:"no-store"})
-      .then(function(r){ return r.ok ? r.text() : null; })
-      .then(function(t){ return good(t) ? t : null; })
-      .catch(function(){ return null; });
+    var url = SITE + "?t=" + Date.now();
+    var H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+    var nativeGet = H ? Promise.resolve().then(function(){ return H.get({url:url, responseType:"text", headers:{"Cache-Control":"no-cache"}}); })
+      .then(function(r){ return r && r.status >= 200 && r.status < 300 && typeof r.data === "string" ? r.data : null; })
+      .catch(function(){ return null; }) : Promise.resolve(null);
+    return nativeGet.then(function(t){
+      if(good(t)) return t;
+      return fetch(url, {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : null; }).catch(function(){ return null; });
+    }).then(function(t){ return good(t) ? t : null; });
   }
   function bundled(){
     return fetch("game.html").then(function(r){ return r.ok ? r.text() : null; }).catch(function(){ return null; });

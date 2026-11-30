@@ -31,7 +31,9 @@ for (const f of ["index.html:game.html", "privacy.html:privacy.html", "icon-192.
   run(`curl -fsSL --retry 3 "${site}${from}?t=${Date.now()}" -o "${path.join(www, to)}"`);
 }
 const game = fs.readFileSync(path.join(www, "game.html"), "utf8");
-must(game.length > 50000 && game.includes("twistack") && game.includes("__twNative"), "game copied into the app (" + (/twistack-v1\.\d+/.exec(game) || ["no build number"])[0] + ")");
+const gb = /twistack-v1\.(\d+)/.exec(game);
+must(game.length > 50000 && game.includes("twistack") && game.includes("__twNative") && gb && +gb[1] >= +(process.env.TW_MIN_BUILD || 0),
+  "game copied into the app (" + (gb ? gb[0] : "no build number") + ", needs at least v1." + (process.env.TW_MIN_BUILD || 0) + ")");
 
 if (!fs.existsSync(A("."))) run("npx cap add android");
 run("npx cap sync android");

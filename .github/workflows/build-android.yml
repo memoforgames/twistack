@@ -14,6 +14,9 @@ on:
       version_code:
         description: "Version code (must be bigger every update)"
         default: "2"
+      min_build:
+        description: "Lowest game build allowed inside the app (e.g. 26)"
+        default: "0"
       publish_release:
         description: "Publish as a GitHub release (Twistack.apk)"
         type: boolean
@@ -46,6 +49,7 @@ jobs:
           TW_TARGET: ${{ inputs.target }}
           TW_VERSION_NAME: ${{ inputs.version_name }}
           TW_VERSION_CODE: ${{ inputs.version_code }}
+          TW_MIN_BUILD: ${{ inputs.min_build }}
 
       - name: Signing key
         run: |
