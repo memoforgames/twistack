@@ -1,0 +1,35 @@
+name: Deploy game site
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "preview (dev.twistackgame.pages.dev) or production (twistackgame.pages.dev)"
+        type: choice
+        options: [preview, production]
+        default: preview
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the game files
+        run: |
+          test -f site/index.html
+          grep -o 'twistack-v1\.[0-9]*' site/index.html | head -1
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "Missing Cloudflare secrets"; exit 1; fi
+          BRANCH=dev
+          if [ "${{ inputs.target }}" = "production" ]; then BRANCH=main; fi
+          npx --yes wrangler@3 pages deploy site --project-name=twistackgame --branch="$BRANCH" --commit-dirty=true
